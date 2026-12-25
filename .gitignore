@@ -13,3 +13,6 @@ venv/
 # Temporary files
 *.log
 .DS_Store
+
+# Generated processed dataset
+data/processed/orders_cleaned.csv

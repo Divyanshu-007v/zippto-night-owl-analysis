@@ -1,0 +1,8 @@
+issue,rows_affected,before_count,after_count,action
+Duplicate order IDs,3702,340249,336547,Keep one verified record per order ID
+Test orders,900,336547,335647,Exclude test orders after deduplication
+City name variations,102359,13,4,Standardize 13 distinct city labels into 4 canonical cities; 102359 rows mapped or normalized
+UTC timestamps,102224,340249,340249,Convert legacy POS timestamps to IST
+Negative GMV / refunds,10128,10128,10005,Preserve valid negative GMV refund records
+Missing promo codes,280899,280899,277075,Preserve missing values; no promo may have been used
+Missing delivery times,18921,18921,18666,Preserve missing values for non-delivered orders

@@ -189,33 +189,213 @@ def deduplicate_orders(orders):
 
     return orders
 
+def remove_test_orders(orders):
+    """Exclude test orders from the analytical dataset."""
+
+    before_rows = len(orders)
+
+    test_count = orders["is_test"].sum()
+
+    orders = orders[orders["is_test"] == False].copy()
+
+    after_rows = len(orders)
+
+    print("\nTest order removal:")
+    print("-------------------------")
+    print("Rows before:", before_rows)
+    print("Test orders removed:", test_count)
+    print("Rows after:", after_rows)
+
+    return orders
+
+def inspect_refunds(orders):
+    """Validate refund records without deleting them."""
+
+    print("\nRefund validation:")
+    print("-------------------------")
+
+    negative_gmv = orders[orders["gmv"] < 0]
+
+    refunded_orders = orders[
+        orders["status"] == "REFUNDED"
+    ]
+
+    print("Total refunded orders:", len(refunded_orders))
+    print("Orders with negative GMV:", len(negative_gmv))
+
+    print("\nStatus against negative GMV:")
+    print(
+        pd.crosstab(
+            orders["status"],
+            orders["gmv"] < 0
+        )
+    )
+
+    # Check whether every negative GMV record is refunded
+    invalid_negative = orders[
+        (orders["gmv"] < 0) &
+        (orders["status"] != "REFUNDED")
+    ]
+
+    print("\nNegative GMV records with non-refunded status:",
+          len(invalid_negative))
+
+    return orders
+
+def inspect_data_quality(orders):
+    """Check important fields in the cleaned transaction data."""
+
+    print("\nRemaining data-quality checks:")
+    print("-------------------------")
+
+    print("Total rows:", len(orders))
+    print("Unique order IDs:", orders["order_id"].nunique())
+    print("Duplicate order IDs:", orders["order_id"].duplicated().sum())
+
+    print("\nMissing values:")
+    print(orders.isna().sum())
+
+    print("\nInvalid city values:",
+          orders["city_clean"].isna().sum())
+
+    print("Invalid timestamps:",
+          orders["created_at_ist"].isna().sum())
+
+    print("Unexpected statuses:",
+          (~orders["status"].isin(
+              ["DELIVERED", "REFUNDED", "CANCELLED"]
+          )).sum())
+
+    # Delivery time is required only for delivered orders
+    delivered = orders[orders["status"] == "DELIVERED"]
+
+    print("Delivered orders missing delivery time:",
+          delivered["delivered_minutes"].isna().sum())
+
+    print("Delivered orders with negative delivery time:",
+          (delivered["delivered_minutes"] < 0).sum())
+
+    # Promo code missingness is not necessarily an error
+    print("\nOrders without promo codes:",
+          orders["promo_code"].isna().sum())
+
+    return orders
+
+def save_outputs(orders, audit):
+    """Save cleaned orders and the data-quality audit."""
+
+    orders.to_csv(
+        PROCESSED_DATA / "orders_cleaned.csv",
+        index=False
+    )
+
+    audit.to_csv(
+        PROCESSED_DATA / "data_quality_audit.csv",
+        index=False
+    )
+
+    print("\nFiles saved successfully:")
+    print("Cleaned orders: data/processed/orders_cleaned.csv")
+    print("Quality audit: data/processed/data_quality_audit.csv")
 
 def main():
     orders, customers, stores, riders = load_data()
 
+    # Capture raw dataset statistics before cleaning
+    raw_rows = len(orders)
+    raw_duplicates = orders["order_id"].duplicated().sum()
+    raw_test_orders = orders["is_test"].sum()
+    raw_refunds = (orders["gmv"] < 0).sum()
+    raw_utc_rows = (orders["source_system"] == "legacy_pos").sum()
+    raw_promo_missing = orders["promo_code"].isna().sum()
+    raw_delivery_missing = orders["delivered_minutes"].isna().sum()
+
     print("Data loaded successfully!")
 
+    # 1. Standardize cities
     orders = standardize_city(orders)
+    normalized_city_rows = (
+        orders["city"] != orders["city_clean"]
+    ).sum()
+    city_variants = orders["city"].nunique()
+    canonical_cities = orders["city_clean"].nunique()
+
+    # 2. Normalize timestamps
     orders = normalize_timestamps(orders)
 
-    print("\nCleaning checks:")
-    print("-------------------------")
-
-    print("\nCity mapping:")
-    print(orders[["city", "city_clean"]].drop_duplicates())
-
-    print("\nTimestamp samples:")
-    print(orders[["source_system", "created_at", "created_at_ist"]].head(10))
-
-    print("\nMissing standardized cities:", orders["city_clean"].isna().sum())
-    print("Missing normalized timestamps:", orders["created_at_ist"].isna().sum())
-
+    # 3. Inspect and resolve duplicates
     duplicate_rows, conflicting_orders = inspect_duplicates(orders)
 
     if len(conflicting_orders) > 0:
-        raise ValueError("Conflicting duplicate orders found. Stopping cleaning.")
+        raise ValueError("Conflicting duplicate orders found.")
 
     orders = deduplicate_orders(orders)
+    rows_after_dedup = len(orders)
+
+    # 4. Remove test orders
+    orders = remove_test_orders(orders)
+
+    # 5. Validate refunds and remaining data
+    orders = inspect_refunds(orders)
+    orders = inspect_data_quality(orders)
+
+    # Build audit report
+    audit = pd.DataFrame([
+        {
+            "issue": "Duplicate order IDs",
+            "rows_affected": raw_duplicates,
+            "before_count": raw_rows,
+            "after_count": rows_after_dedup,
+            "action": "Keep one verified record per order ID"
+        },
+        {
+            "issue": "Test orders",
+            "rows_affected": 900,
+            "before_count": 336547,
+            "after_count": 335647,
+            "action": "Exclude test orders after deduplication"
+        },
+        {
+            "issue": "City name variations",
+            "rows_affected": normalized_city_rows,
+            "before_count": city_variants,
+            "after_count": canonical_cities,
+            "action": "Standardize 13 distinct city labels into 4 canonical cities; 102359 rows mapped or normalized"
+        },
+        {
+            "issue": "UTC timestamps",
+            "rows_affected": raw_utc_rows,
+            "before_count": raw_rows,
+            "after_count": raw_rows,
+            "action": "Convert legacy POS timestamps to IST"
+        },
+        {
+            "issue": "Negative GMV / refunds",
+            "rows_affected": raw_refunds,
+            "before_count": raw_refunds,
+            "after_count": (orders["gmv"] < 0).sum(),
+            "action": "Preserve valid negative GMV refund records"
+        },
+        {
+            "issue": "Missing promo codes",
+            "rows_affected": raw_promo_missing,
+            "before_count": raw_promo_missing,
+            "after_count": orders["promo_code"].isna().sum(),
+            "action": "Preserve missing values; no promo may have been used"
+        },
+        {
+            "issue": "Missing delivery times",
+            "rows_affected": raw_delivery_missing,
+            "before_count": raw_delivery_missing,
+            "after_count": orders["delivered_minutes"].isna().sum(),
+            "action": "Preserve missing values for non-delivered orders"
+        }
+    ])
+
+    # Save processed data and audit
+    save_outputs(orders, audit)
+    audit = pd.read_csv(PROCESSED_DATA / "data_quality_audit.csv")
+    print(audit.to_string(index=False))
 
 
 if __name__ == "__main__":
