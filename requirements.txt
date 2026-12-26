@@ -103,3 +103,10 @@ wcwidth==0.9.6
 webcolors==25.10.0
 websocket-client==1.9.2
 widgetsnbextension==4.0.16
+
+duckdb>=1.0
+pandas>=2.0
+numpy
+scipy
+statsmodels
+streamlit
