@@ -1,0 +1,21 @@
+city,hour_band,orders,cm_po
+Bengaluru,1 Night 00-04,10070,-1.77
+Bengaluru,2 Morning 04-11,7296,98.09
+Bengaluru,3 Midday 11-16,13174,98.97
+Bengaluru,4 Evening 16-22,23252,97.25
+Bengaluru,5 Late 22-24,4957,88.85
+Gurugram,1 Night 00-04,5239,-50.65
+Gurugram,2 Morning 04-11,3854,97.61
+Gurugram,3 Midday 11-16,7038,99.06
+Gurugram,4 Evening 16-22,12267,98.38
+Gurugram,5 Late 22-24,2611,90.26
+Hyderabad,1 Night 00-04,5061,-52.14
+Hyderabad,2 Morning 04-11,3945,96.98
+Hyderabad,3 Midday 11-16,7013,97.77
+Hyderabad,4 Evening 16-22,12067,98.04
+Hyderabad,5 Late 22-24,2556,91.37
+Mumbai,1 Night 00-04,8973,-9.41
+Mumbai,2 Morning 04-11,6687,97.63
+Mumbai,3 Midday 11-16,12042,98.31
+Mumbai,4 Evening 16-22,21092,97.77
+Mumbai,5 Late 22-24,4532,90.41

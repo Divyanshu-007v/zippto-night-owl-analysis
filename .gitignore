@@ -1,6 +1,7 @@
 # Python
 __pycache__/
 *.pyc
+
 venv/
 .env
 
@@ -14,5 +15,9 @@ venv/
 *.log
 .DS_Store
 
-# Generated processed dataset
+data/raw/
 data/processed/orders_cleaned.csv
+
+# Local database
+*.duckdb
+*.duckdb.wal
