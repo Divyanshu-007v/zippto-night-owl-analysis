@@ -7,7 +7,7 @@ An end-to-end business analytics project investigating Zippto's midnight-to-4 AM
 <p align="center">
   <a href="https://zippto-night-owl-devv.streamlit.app/"><strong>Live Dashboard</strong></a>
   &nbsp; · &nbsp;
-  <a href="reports/Zippto_Night_Owl_Sage_Mist_Report.pdf"><strong>Read the Case Study</strong></a>
+  <a href="reports/Zippto_Night_Owl_Report.pdf"><strong>Read the Case Study</strong></a>
 </p>
 
 ---
